@@ -134,10 +134,13 @@
     if (systems.length) payload.systemInstruction = { parts: [{ text: systems.join('\n\n') }] };
     if (options.schema) payload.generationConfig.responseMimeType = 'application/json';
     var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-      encodeURIComponent(config.model.trim()) + ':generateContent?key=' + encodeURIComponent(config.apiKey.trim());
+      encodeURIComponent(config.model.trim()) + ':generateContent';
     var data = await request(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': config.apiKey.trim()
+      },
       body: JSON.stringify(payload)
     }, options.timeoutMs || 120000, 'Gemini');
     var parts = data && data.candidates && data.candidates[0] &&
