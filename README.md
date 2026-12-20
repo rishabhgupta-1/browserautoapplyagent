@@ -128,7 +128,7 @@ years in any skill (LinkedIn / GitHub / portfolio URLs are optional).
 When you upload (or paste) the resume, the panel fills in whatever it can find in it – name, email,
 phone, city, current title and company, education, links, and total years of experience (the figure
 the resume states, otherwise the job dates added up, internships left out). Email, phone and links
-are read directly; the rest is read by your local Ollama model (about a minute on a laptop CPU).
+are read directly; the remaining profile details are extracted by the selected LLM provider.
 Auto-filled boxes are marked orange so you can check them, and anything you typed is never replaced. Press **Get started**: the
 usual panel opens with those details in **Auto Apply → Profile**, where you add the rest (phone…). The profile is saved in this browser only
 (`chrome.storage`). Edit it any time in **Auto Apply → Profile**; **Start over as a new user** at the
@@ -156,7 +156,7 @@ Click the paperclip icon to attach PDFs or text files. The agent will extract an
 
 ## Auto Apply (LinkedIn + Indeed + Naukri)
 
-The **Auto Apply** tab applies to quick-apply jobs for you, 100% locally: LinkedIn **Easy Apply**
+The **Auto Apply** tab automates supported quick-apply flows in your local browser. The selected LLM provider is used only when a question needs an AI-generated answer: LinkedIn **Easy Apply**
 Indeed **Easily apply** and **Naukri** Apply. Pick one site, LinkedIn + Indeed, or all three next to
 the Start button.
 
@@ -280,7 +280,7 @@ Naukri notes:
 General notes:
 - Jobs whose forms it can't complete are discarded and logged, never half-submitted.
 - It never solves CAPTCHAs or verifications – it pauses up to 3 minutes for you to do it.
-- Automating LinkedIn/Indeed is against their terms and accounts can be restricted.
+- Automating LinkedIn/Indeed may violate their terms and accounts can be restricted.
   Keep the default delays and a sensible number of applications per day.
 - Sites change their UI often. Selectors were verified against the October 2026 UIs.
 

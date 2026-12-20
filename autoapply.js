@@ -364,7 +364,7 @@
 
   // ---------- profile from resume ----------
   // Reads a resume and returns { fields, aiError }: the profile fields found in it.
-  // Email, phone and links come from patterns; the local model reads the rest. Nothing is guessed.
+  // Email, phone and links come from patterns; the selected LLM reads the rest. Nothing is guessed.
   async function extractProfile(text) {
     var out = {};
     var https = function(u) { return /^https?:\/\//i.test(u) ? u : 'https://' + u; };
@@ -874,7 +874,7 @@
     return false;
   }
 
-  // The local model sometimes "answers" by repeating the question (or a greeting) back
+  // The selected model sometimes "answers" by repeating the question (or a greeting) back
   // (free text only: a picked option may legitimately appear inside the question)
   function echoesQuestion(answer, label, options) {
     if (Array.isArray(answer) || (options && options.length)) return false;
