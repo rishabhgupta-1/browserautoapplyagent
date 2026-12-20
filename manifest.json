@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Ollama Browser Agent",
-  "version": "0.14.0",
-  "description": "Local-LLM browser agent with LinkedIn + Indeed auto-apply (Ollama)",
+  "name": "Browser Agent – Cloud & Local LLM",
+  "version": "0.15.0",
+  "description": "Browser automation agent with Gemini, OpenRouter, OpenAI-compatible APIs and optional Ollama",
   "permissions": [
     "activeTab",
     "scripting",
@@ -13,6 +13,8 @@
   ],
   "host_permissions": [
     "http://localhost:11434/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://openrouter.ai/*",
     "<all_urls>"
   ],
   "background": {
@@ -37,7 +39,7 @@
     "default_path": "sidepanel.html"
   },
   "action": {
-    "default_title": "Open Ollama Agent"
+    "default_title": "Open Browser Agent"
   },
   "web_accessible_resources": [
     {
