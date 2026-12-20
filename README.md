@@ -16,7 +16,7 @@ AI browser agent Chrome extension with cloud LLM support. Use Gemini, OpenRouter
 
 ## Quick start
 
-1. Download or clone this repository.
+1. Clone this repository: git clone https://github.com/rishabhgupta-1/browserautoapplyagent.git
 2. Open chrome://extensions, enable Developer mode, choose Load unpacked, and select this folder.
 3. Open a webpage, click the extension icon, and open LLM Settings in the side panel.
 4. Choose a provider, enter its model ID and API key (for OpenRouter or another compatible API, enter the base URL too), then click Save settings.
@@ -156,8 +156,7 @@ Click the paperclip icon to attach PDFs or text files. The agent will extract an
 
 ## Auto Apply (LinkedIn + Indeed + Naukri)
 
-The **Auto Apply** tab automates supported quick-apply flows in your local browser. The selected LLM provider is used only when a question needs an AI-generated answer: LinkedIn **Easy Apply**
-Indeed **Easily apply** and **Naukri** Apply. Pick one site, LinkedIn + Indeed, or all three next to
+The **Auto Apply** tab automates supported quick-apply flows in your local browser. The selected LLM provider answers application questions when your saved answers and profile rules are not enough. Supported sites are LinkedIn **Easy Apply**, Indeed **Easily apply** and **Naukri** Apply. Pick one site, LinkedIn + Indeed, or all three next to
 the Start button.
 
 How it works: deterministic page helpers (`linkedin-dom.js`, `indeed-dom.js`) drive each site —
@@ -167,7 +166,7 @@ answer is always one of the form's real options. Every answer is cached in **Sav
 reused on both sites, so the model is needed less and less over time.
 
 Answer priority: your saved/edited answers → profile rules (name, phone, CTC, notice period,
-sponsorship, years of experience…) → local LLM (reads your profile + resume).
+sponsorship, years of experience…) → selected LLM (reads the relevant profile and resume context).
 Your profile is the one entered in the setup screen (editable under **Profile**).
 
 1. Be logged in to LinkedIn / Indeed / Naukri in this Chrome profile.
