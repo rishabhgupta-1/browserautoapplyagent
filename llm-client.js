@@ -56,7 +56,7 @@
           !(parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1'))) {
         throw new Error('Use an HTTPS API URL (HTTP is allowed only for localhost).');
       }
-      if (/openrouter\\.ai$/i.test(parsed.hostname) && !String(config.apiKey || '').trim()) {
+      if (/openrouter\.ai$/i.test(parsed.hostname) && !String(config.apiKey || '').trim()) {
         throw new Error('Add your OpenRouter API key in LLM Settings.');
       }
     }

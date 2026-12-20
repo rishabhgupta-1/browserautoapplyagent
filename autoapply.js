@@ -1,9 +1,9 @@
 // Auto Apply orchestrator for LinkedIn Easy Apply, Indeed "Easily apply" and Naukri. Runs inside the
 // side panel page (which, unlike the MV3 service worker, stays alive for long runs and can
-// call Ollama directly).
+// call the shared cloud/local LLM client directly).
 //
 // Flow per site: search URL -> for each job: open, (optional AI fit check), open the apply form ->
-// for each step: read questions, answer from saved answers / profile rules / local LLM,
+// for each step: read questions, answer from saved answers / profile rules / selected LLM,
 // fill, Next/Continue -> Submit (depending on mode) -> record result -> human-ish delay.
 (function() {
 

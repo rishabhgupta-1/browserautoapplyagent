@@ -307,7 +307,7 @@ document.getElementById('llmSaveSettings').addEventListener('click', async funct
     if (!config.model) throw new Error('Enter the model name.');
     if (config.provider === 'gemini' && !config.apiKey) throw new Error('Enter your Gemini API key.');
     if (config.provider === 'openai-compatible' && !config.baseUrl) throw new Error('Enter the API base URL.');
-    if (config.provider === 'openai-compatible' && /openrouter\\.ai$/i.test(new URL(config.baseUrl).hostname) && !config.apiKey) {
+    if (config.provider === 'openai-compatible' && /openrouter\.ai$/i.test(new URL(config.baseUrl).hostname) && !config.apiKey) {
       throw new Error('Enter your OpenRouter API key.');
     }
     await chrome.storage.local.set({ llmSettings: config });
@@ -387,7 +387,7 @@ async function init() {
     dotEl.className = 'dot';
     llmStatusEl.textContent = 'Add your Gemini API key in LLM Settings.';
   } else if (config.provider === 'openai-compatible' &&
-             /openrouter\\.ai$/i.test(new URL(config.baseUrl).hostname) && !config.apiKey) {
+             /openrouter\.ai$/i.test(new URL(config.baseUrl).hostname) && !config.apiKey) {
     dotEl.className = 'dot';
     llmStatusEl.textContent = 'Add your OpenRouter API key in LLM Settings.';
   } else {
