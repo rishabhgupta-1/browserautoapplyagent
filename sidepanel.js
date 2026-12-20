@@ -331,7 +331,7 @@ document.getElementById('llmTestConnection').addEventListener('click', async fun
   try {
     var answer = await LLMClient.chat([
       { role: 'user', content: 'Reply with exactly: OK' }
-    ], { config: config, timeoutMs: 45000, maxTokens: 20 });
+    ], { config: config, timeoutMs: 45000, maxTokens: 128 });
     llmStatusEl.textContent = 'Connection successful. Response: ' + answer.trim().slice(0, 80);
     llmStatusEl.className = 'llm-status success';
     dotEl.className = 'dot ok';
