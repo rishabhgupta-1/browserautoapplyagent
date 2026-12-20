@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Ollama Agent</title>
+<title>Auto Apply Agent</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%; overflow: hidden; }
@@ -265,7 +265,7 @@ input[type="file"] { display: none; }
 <body>
   <div class="header">
     <div class="dot" id="dot"></div>
-    <h1>Ollama Agent <button class="help" id="aaHelp" title="Saved answers – fix once, used forever">?</button></h1>
+    <h1>Auto Apply Agent <button class="help" id="aaHelp" title="Saved answers – fix once, used forever">?</button></h1>
     <div class="help-pop" id="aaHelpPop" hidden>
       <h4>Your saved answers last forever</h4>
       <p>Every question the bot answers is saved and reused on every future application. If the AI got one wrong (salary, notice period, a yes/no…), fix it once in <b>Saved answers</b> and every application from then on uses your corrected answer.</p>
@@ -478,7 +478,7 @@ input[type="file"] { display: none; }
   <div class="view" id="viewChat">
   <div class="chat" id="chat">
     <div class="welcome" id="welcome">
-      <h2>Ollama Browser Agent</h2>
+      <h2>Browser Agent</h2>
       <p>Chat with an AI agent that can browse the web for you. It will make a plan and ask before taking actions.</p>
       <button id="connectBtn" style="margin:16px auto;display:block;padding:12px 24px;background:#ff6b00;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;">Connect to current tab</button>
       <div id="connectedMsg" style="display:none;text-align:center;color:#22c55e;font-size:12px;margin:8px 0;"></div>
@@ -515,6 +515,8 @@ input[type="file"] { display: none; }
   </div>
   </div>
 
+  <!-- llm.js first: it answers the Ollama-style requests made by the scripts below -->
+  <script src="llm.js"></script>
   <script src="pdf-extract.js"></script>
   <script src="sidepanel.js"></script>
   <script src="profile-default.js"></script>

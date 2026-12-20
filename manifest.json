@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Ollama Browser Agent",
-  "version": "0.14.0",
-  "description": "Local-LLM browser agent with LinkedIn + Indeed auto-apply (Ollama)",
+  "name": "Auto Apply Browser Agent",
+  "version": "0.15.0",
+  "description": "Browser agent with LinkedIn + Indeed + Naukri auto-apply, powered by Gemini or any OpenAI-compatible API",
   "permissions": [
     "activeTab",
     "scripting",
@@ -12,11 +12,10 @@
     "debugger"
   ],
   "host_permissions": [
-    "http://localhost:11434/*",
     "<all_urls>"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background-loader.js"
   },
   "content_scripts": [
     {
@@ -37,7 +36,7 @@
     "default_path": "sidepanel.html"
   },
   "action": {
-    "default_title": "Open Ollama Agent"
+    "default_title": "Open Auto Apply Agent"
   },
   "web_accessible_resources": [
     {
