@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Ollama Agent</title>
+<title>Browser Agent</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%; overflow: hidden; }
@@ -49,6 +49,32 @@ select.model-select {
   font-size: 11px; background: #1a1a1a; color: #999; border: 1px solid #2a2a2a;
   border-radius: 6px; padding: 4px 8px; outline: none; max-width: 140px;
 }
+
+
+.llm-settings {
+  padding: 12px 16px; background: #101010; border-bottom: 1px solid #242424;
+  display: flex; flex-direction: column; gap: 9px; flex-shrink: 0;
+}
+.llm-settings[hidden] { display: none; }
+.llm-settings .setting-row { display: flex; flex-direction: column; gap: 4px; }
+.llm-settings label { color: #aaa; font-size: 11px; }
+.llm-settings input, .llm-settings select {
+  width: 100%; padding: 8px 9px; border: 1px solid #303030; border-radius: 6px;
+  background: #181818; color: #eee; outline: none; font-size: 12px;
+}
+.llm-settings input:focus, .llm-settings select:focus { border-color: #ff6b00; }
+.llm-settings .llm-actions { display: flex; gap: 8px; }
+.llm-settings .llm-actions button, .llm-settings-toggle {
+  border: 1px solid #333; border-radius: 6px; padding: 7px 10px;
+  background: #202020; color: #ddd; font-size: 11px; cursor: pointer;
+}
+.llm-settings .llm-actions button.primary { background: #ff6b00; border-color: #ff6b00; color: #fff; }
+.llm-settings .llm-actions button:disabled { opacity: .55; cursor: wait; }
+.llm-settings-toggle { white-space: nowrap; }
+.llm-settings .hint { color: #777; font-size: 10px; line-height: 1.4; }
+.llm-status { font-size: 11px; color: #999; line-height: 1.4; overflow-wrap: anywhere; }
+.llm-status.success { color: #22c55e; }
+.llm-status.error { color: #f87171; }
 
 /* Chat area */
 .chat {
@@ -265,13 +291,46 @@ input[type="file"] { display: none; }
 <body>
   <div class="header">
     <div class="dot" id="dot"></div>
-    <h1>Ollama Agent <button class="help" id="aaHelp" title="Saved answers – fix once, used forever">?</button></h1>
+    <h1>Browser Agent <button class="help" id="aaHelp" title="Saved answers – fix once, used forever">?</button></h1>
     <div class="help-pop" id="aaHelpPop" hidden>
       <h4>Your saved answers last forever</h4>
       <p>Every question the bot answers is saved and reused on every future application. If the AI got one wrong (salary, notice period, a yes/no…), fix it once in <b>Saved answers</b> and every application from then on uses your corrected answer.</p>
       <div class="row"><button class="go" id="aaHelpGo">Check saved answers</button><button class="later" id="aaHelpClose">Got it</button></div>
     </div>
-    <select class="model-select" id="model"><option>loading...</option></select>
+    <button class="llm-settings-toggle" id="llmSettingsToggle" title="Choose your LLM provider">LLM Settings</button>
+  </div>
+
+
+  <div class="llm-settings" id="llmSettingsPanel" hidden>
+    <div class="setting-row">
+      <label for="llmProvider">Provider</label>
+      <select id="llmProvider">
+        <option value="ollama">Ollama (local)</option>
+        <option value="gemini">Google Gemini</option>
+        <option value="openai-compatible">OpenRouter / OpenAI-compatible</option>
+      </select>
+      <div class="hint" id="llmProviderHint">Choose where model requests should be sent.</div>
+    </div>
+    <div class="setting-row">
+      <label for="model">Model ID</label>
+      <input id="model" type="text" list="llmModelOptions" placeholder="Enter the provider's model ID" autocomplete="off">
+      <datalist id="llmModelOptions"></datalist>
+    </div>
+    <div class="setting-row" id="llmApiKeyRow">
+      <label for="llmApiKey">API key</label>
+      <input id="llmApiKey" type="password" placeholder="Paste your API key" autocomplete="off">
+    </div>
+    <div class="setting-row" id="llmBaseUrlRow" hidden>
+      <label for="llmBaseUrl">API base URL</label>
+      <input id="llmBaseUrl" type="url" placeholder="https://openrouter.ai/api/v1" autocomplete="off">
+      <div class="hint">Use the provider's OpenAI-compatible base URL. OpenRouter is prefilled by default.</div>
+    </div>
+    <div class="hint">Your key is stored in this browser profile using chrome.storage.local. Cloud providers receive the prompts, resume text and job details needed for the task. Requests go directly from the extension to the provider.</div>
+    <div class="llm-actions">
+      <button class="primary" id="llmSaveSettings">Save settings</button>
+      <button id="llmTestConnection">Test connection</button>
+    </div>
+    <div class="llm-status" id="llmSettingsStatus" role="status"></div>
   </div>
 
   <div class="setup" id="viewSetup" hidden>
@@ -478,7 +537,7 @@ input[type="file"] { display: none; }
   <div class="view" id="viewChat">
   <div class="chat" id="chat">
     <div class="welcome" id="welcome">
-      <h2>Ollama Browser Agent</h2>
+      <h2>Browser Agent</h2>
       <p>Chat with an AI agent that can browse the web for you. It will make a plan and ask before taking actions.</p>
       <button id="connectBtn" style="margin:16px auto;display:block;padding:12px 24px;background:#ff6b00;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;">Connect to current tab</button>
       <div id="connectedMsg" style="display:none;text-align:center;color:#22c55e;font-size:12px;margin:8px 0;"></div>
@@ -516,6 +575,7 @@ input[type="file"] { display: none; }
   </div>
 
   <script src="pdf-extract.js"></script>
+  <script src="llm-client.js"></script>
   <script src="sidepanel.js"></script>
   <script src="profile-default.js"></script>
   <script src="autoapply.js"></script>

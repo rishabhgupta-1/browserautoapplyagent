@@ -1,4 +1,5 @@
-var OLLAMA_URL = 'http://localhost:11434';
+importScripts('llm-client.js');
+
 var DEFAULT_MODEL = 'qwen2.5:7b-instruct';
 
 var CHAT_SYSTEM = 'You are an AI browser agent. You control a web browser.\n\nWhen the user asks you to do something on the web, respond with a plan starting with "PLAN:".\n\nBe SPECIFIC. Use real URLs. Never say "search for the website" - navigate directly.\n\nExample - user says "find jobs on linkedin":\nPLAN:\n1. Navigate to https://www.linkedin.com/jobs\n2. Click the search box\n3. Type the job search query\n4. Click search button\n5. Browse and click on interesting results\n\nExample - user says "search for cats on google":\nPLAN:\n1. Navigate to https://www.google.com\n2. Click the search box\n3. Type "cats"\n4. Click Google Search button\n\nIf the user asks a question (not a web task), answer briefly.\nIf the user shares a file, summarize it.\nKeep responses under 80 words.';
@@ -7,16 +8,11 @@ var AGENT_SYSTEM = 'You are a smart browser automation agent. You see the curren
 
 var activeTask = null;
 var taskHistory = [];
-var currentModel = DEFAULT_MODEL;
 var activeTabId = null;
 var targetTabId = null;
 var ports = [];
 var pendingPlan = null;
 var knownTabs = {}; // { tabId: { url, title } } - registered by content scripts
-
-chrome.storage.local.get('model', function(data) {
-  if (data.model) currentModel = data.model;
-});
 
 function isUsableUrl(url) {
   return url && (url.startsWith('http://') || url.startsWith('https://'));
@@ -102,10 +98,6 @@ function handleMessage(msg, port) {
     activeTask = null;
     if (activeTabId) showIndicator(activeTabId, false);
   }
-  if (msg.type === 'set_model') {
-    currentModel = msg.model;
-    chrome.storage.local.set({ model: msg.model });
-  }
 }
 
 async function handleChatMessage(msg) {
@@ -135,7 +127,7 @@ async function handleChatMessage(msg) {
       messages.push({ role: recent[i].role, content: recent[i].content });
     }
 
-    var response = await queryOllama(messages);
+    var response = await queryLLM(messages);
     console.log('[OBA] chat response:', response.slice(0, 200));
 
     // Check if it's a plan
@@ -164,29 +156,8 @@ async function handleChatMessage(msg) {
   }
 }
 
-// --- Ollama ---
-async function queryOllama(messages) {
-  var controller = new AbortController();
-  var timeout = setTimeout(function() { controller.abort(); }, 180000);
-  try {
-    var res = await fetch(OLLAMA_URL + '/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: currentModel,
-        messages: messages,
-        stream: false,
-        think: false,
-        options: { temperature: 0.3, num_predict: 1024 }
-      }),
-      signal: controller.signal
-    });
-    if (!res.ok) throw new Error('Ollama ' + res.status);
-    var data = await res.json();
-    return data.message.content;
-  } finally {
-    clearTimeout(timeout);
-  }
+async function queryLLM(messages) {
+  return LLMClient.chat(messages);
 }
 
 function parseAction(text) {
@@ -472,7 +443,7 @@ async function executePlan(task, providedTabId) {
       }
       userMsg += '\n\nRespond with THINKING: then ACTION: as described in your instructions.';
 
-      var response = await queryOllama([
+      var response = await queryLLM([
         { role: 'system', content: AGENT_SYSTEM },
         { role: 'user', content: userMsg }
       ]);

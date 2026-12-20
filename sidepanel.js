@@ -4,6 +4,10 @@ var inputEl = document.getElementById('input');
 var sendBtn = document.getElementById('sendBtn');
 var stopBtn = document.getElementById('stopBtn');
 var modelEl = document.getElementById('model');
+var providerEl = document.getElementById('llmProvider');
+var apiKeyEl = document.getElementById('llmApiKey');
+var baseUrlEl = document.getElementById('llmBaseUrl');
+var llmStatusEl = document.getElementById('llmSettingsStatus');
 var dotEl = document.getElementById('dot');
 var fileInput = document.getElementById('fileInput');
 var attachmentsRow = document.getElementById('attachmentsRow');
@@ -268,49 +272,139 @@ document.querySelectorAll('.tip').forEach(function(el) {
   });
 });
 
-modelEl.addEventListener('change', function() {
-  if (port) port.postMessage({ type: 'set_model', model: modelEl.value });
+// --- LLM provider settings ---
+function updateLLMSettingsVisibility() {
+  var provider = providerEl.value;
+  document.getElementById('llmApiKeyRow').hidden = provider === 'ollama';
+  document.getElementById('llmBaseUrlRow').hidden = provider !== 'openai-compatible';
+  document.getElementById('llmProviderHint').textContent =
+    provider === 'gemini' ? 'Uses the Gemini API directly.' :
+    provider === 'openai-compatible' ? 'Works with OpenRouter and other OpenAI-compatible APIs.' :
+    'Uses Ollama running on this computer.';
+  if (provider === 'openai-compatible' && !baseUrlEl.value.trim()) {
+    baseUrlEl.value = 'https://openrouter.ai/api/v1';
+  }
+}
+
+providerEl.addEventListener('change', updateLLMSettingsVisibility);
+document.getElementById('llmSettingsToggle').addEventListener('click', function () {
+  var panel = document.getElementById('llmSettingsPanel');
+  panel.hidden = !panel.hidden;
+});
+
+function readLLMForm() {
+  return {
+    provider: providerEl.value,
+    model: modelEl.value.trim(),
+    apiKey: apiKeyEl.value.trim(),
+    baseUrl: baseUrlEl.value.trim()
+  };
+}
+
+document.getElementById('llmSaveSettings').addEventListener('click', async function () {
+  var config = readLLMForm();
+  try {
+    if (!config.model) throw new Error('Enter the model name.');
+    if (config.provider === 'gemini' && !config.apiKey) throw new Error('Enter your Gemini API key.');
+    if (config.provider === 'openai-compatible' && !config.baseUrl) throw new Error('Enter the API base URL.');
+    if (config.provider === 'openai-compatible' && /openrouter\.ai$/i.test(new URL(config.baseUrl).hostname) && !config.apiKey) {
+      throw new Error('Enter your OpenRouter API key.');
+    }
+    await chrome.storage.local.set({ llmSettings: config });
+    if (config.provider === 'ollama') await chrome.storage.local.set({ model: config.model });
+    llmStatusEl.textContent = 'Settings saved in this browser.';
+    llmStatusEl.className = 'llm-status success';
+    dotEl.className = 'dot ok';
+  } catch (error) {
+    llmStatusEl.textContent = error.message;
+    llmStatusEl.className = 'llm-status error';
+  }
+});
+
+document.getElementById('llmTestConnection').addEventListener('click', async function () {
+  var config = readLLMForm();
+  var btn = this;
+  btn.disabled = true;
+  btn.textContent = 'Testing…';
+  llmStatusEl.textContent = 'Sending a small test request…';
+  llmStatusEl.className = 'llm-status';
+  try {
+    var answer = await LLMClient.chat([
+      { role: 'user', content: 'Reply with exactly: OK' }
+    ], { config: config, timeoutMs: 45000, maxTokens: 20 });
+    llmStatusEl.textContent = 'Connection successful. Response: ' + answer.trim().slice(0, 80);
+    llmStatusEl.className = 'llm-status success';
+    dotEl.className = 'dot ok';
+  } catch (error) {
+    llmStatusEl.textContent = error.message;
+    llmStatusEl.className = 'llm-status error';
+    dotEl.className = 'dot';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Test connection';
+  }
 });
 
 // --- Init ---
 async function init() {
-  // 1. Check Ollama
-  try {
-    var res = await fetch('http://localhost:11434/api/tags');
-    var data = await res.json();
-    var models = data.models.map(function(m) { return m.name; });
-    dotEl.className = 'dot ok';
-    modelEl.innerHTML = '';
-    models.forEach(function(m) {
-      var opt = document.createElement('option');
-      opt.value = m; opt.textContent = m;
-      modelEl.appendChild(opt);
-    });
-    var preferred = models.find(function(m) { return m.indexOf('qwen') >= 0; }) ||
-                    models.find(function(m) { return m.indexOf('llama') >= 0; }) ||
-                    models[0];
-    if (preferred) modelEl.value = preferred;
-  } catch (e) {
+  var stored = await chrome.storage.local.get(['llmSettings', 'model']);
+  var config = Object.assign({}, LLMClient.DEFAULTS, stored.llmSettings || {});
+  if (!stored.llmSettings && stored.model) config.model = stored.model;
+  providerEl.value = config.provider;
+  modelEl.value = config.model;
+  apiKeyEl.value = config.apiKey || '';
+  baseUrlEl.value = config.baseUrl || 'https://openrouter.ai/api/v1';
+  updateLLMSettingsVisibility();
+
+  // The Ollama model list is optional; the model can also be entered manually.
+  if (config.provider === 'ollama') {
+    try {
+      var res = await fetch('http://localhost:11434/api/tags');
+      if (res.ok) {
+        var data = await res.json();
+        var models = (data.models || []).map(function (m) { return m.name; });
+        if (models.length) {
+          var list = document.getElementById('llmModelOptions');
+          list.innerHTML = '';
+          models.forEach(function (name) {
+            var option = document.createElement('option');
+            option.value = name;
+            list.appendChild(option);
+          });
+        }
+        dotEl.className = 'dot ok';
+        llmStatusEl.textContent = 'Ollama is reachable.';
+        llmStatusEl.className = 'llm-status success';
+      } else {
+        dotEl.className = 'dot';
+        llmStatusEl.textContent = 'Ollama is not reachable. Select a cloud provider or start Ollama.';
+      }
+    } catch (e) {
+      dotEl.className = 'dot';
+      llmStatusEl.textContent = 'Ollama is not running. Select a cloud provider or start Ollama.';
+    }
+  } else if (config.provider === 'gemini' && !config.apiKey) {
     dotEl.className = 'dot';
-    addMsg('Ollama not running at localhost:11434', 'system');
-    return;
+    llmStatusEl.textContent = 'Add your Gemini API key in LLM Settings.';
+  } else if (config.provider === 'openai-compatible' &&
+             /openrouter\.ai$/i.test(new URL(config.baseUrl).hostname) && !config.apiKey) {
+    dotEl.className = 'dot';
+    llmStatusEl.textContent = 'Add your OpenRouter API key in LLM Settings.';
+  } else {
+    dotEl.className = 'dot ok';
+    llmStatusEl.textContent = 'Using ' +
+      (config.provider === 'gemini' ? 'Gemini' : 'OpenAI-compatible API') + '.';
+    llmStatusEl.className = 'llm-status success';
   }
 
-  // 2. Get the tab from storage (set by background when icon was clicked)
   try {
-    var stored = await chrome.storage.local.get('targetTabId');
-    console.log('[SP] stored targetTabId:', stored.targetTabId);
-    if (stored.targetTabId) {
-      myTabId = stored.targetTabId;
-    }
+    var storedTab = await chrome.storage.local.get('targetTabId');
+    if (storedTab.targetTabId) myTabId = storedTab.targetTabId;
   } catch (e) {
     console.log('[SP] storage error:', e);
   }
 
-  // 3. Fallback: brute force
-  if (!myTabId) {
-    myTabId = await findMyTab();
-  }
+  if (!myTabId) myTabId = await findMyTab();
 
   console.log('[SP] final myTabId:', myTabId);
   if (myTabId) {
@@ -319,16 +413,11 @@ async function init() {
     document.getElementById('connectedMsg').textContent = 'Connected!';
   }
 
-  // Connect button - manually grabs the tab
   document.getElementById('connectBtn').addEventListener('click', async function() {
     var btn = this;
     btn.textContent = 'Connecting...';
     btn.disabled = true;
-
-    // Ask background to inject into all tabs and find one
     port.postMessage({ type: 'find_tab' });
-
-    // Also try from sidepanel directly
     try {
       var tabs = await chrome.tabs.query({});
       for (var i = 0; i < tabs.length; i++) {
@@ -340,16 +429,13 @@ async function init() {
           var info = results[0].result;
           if (info.href && info.href.startsWith('http')) {
             myTabId = tabs[i].id;
-            console.log('[SP] connected to:', myTabId, info.href);
             btn.style.display = 'none';
             document.getElementById('connectedMsg').style.display = 'block';
             document.getElementById('connectedMsg').textContent = 'Connected to: ' + info.title;
             port.postMessage({ type: 'set_tab', tabId: myTabId });
             return;
           }
-        } catch (e) {
-          // Skip non-injectable tabs
-        }
+        } catch (e) {}
       }
       btn.textContent = 'No webpage found - open one and retry';
       btn.disabled = false;
@@ -359,7 +445,6 @@ async function init() {
     }
   });
 
-  // 3. Connect to background
   connectPort();
 }
 

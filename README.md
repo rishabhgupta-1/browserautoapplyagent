@@ -1,6 +1,6 @@
-# Ollama Browser Agent
+# Browser Auto Apply Agent
 
-AI browser agent Chrome extension powered by local Ollama models. Chat with an AI that can browse the web, interact with pages, read PDFs, and execute multi-step tasks - all running locally on your machine.
+AI browser agent Chrome extension with cloud LLM support. Use Gemini, OpenRouter, or another OpenAI-compatible API with your own key, while browser automation continues to run locally in Chrome. Ollama remains available as an optional local provider.
 
 ## Features
 
@@ -11,41 +11,33 @@ AI browser agent Chrome extension powered by local Ollama models. Chat with an A
 - PDF/text file upload and analysis
 - Loop detection to prevent getting stuck
 - Auto tab creation when no webpage is open
-- Multiple model support via Ollama
-- **Auto Apply** for LinkedIn Easy Apply, Indeed "Easily apply" and Naukri jobs (local LLM answers form questions)
+- Multiple LLM providers: Gemini, OpenRouter, OpenAI-compatible APIs, and optional Ollama
+- **Auto Apply** for LinkedIn Easy Apply, Indeed "Easily apply" and Naukri jobs (the selected LLM answers form questions)
 
-## Quick start (5 minutes)
+## Quick start
 
-```bash
-# 1. Install Ollama (https://ollama.com/download), then pull the default model
-ollama pull qwen2.5:7b-instruct
+1. Clone this repository: git clone https://github.com/rishabhgupta-1/browserautoapplyagent.git
+2. Open chrome://extensions, enable Developer mode, choose Load unpacked, and select this folder.
+3. Open a webpage, click the extension icon, and open LLM Settings in the side panel.
+4. Choose a provider, enter its model ID and API key (for OpenRouter or another compatible API, enter the base URL too), then click Save settings.
+5. Click Test connection. You do not need to install or run a local model when using a cloud provider.
 
-# 2. Allow the Chrome extension to call Ollama (see "Configure CORS" below), restart Ollama
+### Providers
 
-# 3. Get the code
-git clone https://github.com/BhavyaKohli-code/browserautoapplyagent.git
-```
+- **Google Gemini** – uses the Gemini API directly. Add a Gemini API key and a model ID available to that key.
+- **OpenRouter / OpenAI-compatible** – defaults to https://openrouter.ai/api/v1. Enter a model ID supported by your chosen provider. For another compatible service, replace the base URL and provide its key if required.
+- **Ollama (optional)** – keeps the original local setup for users who prefer local inference.
 
-4. Open `chrome://extensions` → turn on **Developer mode** → **Load unpacked** → pick the cloned
-   `browserautoapplyagent` folder (the one that contains `manifest.json`).
-5. Click the extension icon on any normal web page → the side panel opens.
-6. The panel should list your Ollama models. If it says *"Ollama not running at localhost:11434"*,
-   see [Troubleshooting](#troubleshooting).
-
-Nothing else to build or install – it is a plain Manifest V3 extension with no build step, and
-pdf.js is already bundled (`pdf.min.mjs`, `pdf.worker.min.mjs`). No API keys, no cloud calls:
-everything runs against Ollama on `http://localhost:11434`.
+The extension calls cloud providers directly from the browser extension; there is no app-owned proxy server. API usage is billed by the provider according to your account and model. Your API key is stored in this browser profile using chrome.storage.local, which is local extension storage and is not an encrypted secrets vault. Do not use this setup on a shared or untrusted browser profile. When cloud inference is enabled, the selected provider receives the relevant prompt content, including resume text and job details used by Auto Apply.
 
 ## Requirements
 
 - Chrome, Edge, Brave or another Chromium browser (Manifest V3 + Side Panel support)
-- [Ollama](https://ollama.com) installed and running
-- At least one model pulled (default: `qwen2.5:7b-instruct`)
-- ~8 GB RAM for 7B models, ~16 GB for 14B
+- An API key and model access for your selected cloud provider, or Ollama if you prefer local inference
 
 ## Detailed setup
 
-### 1. Install Ollama
+### Optional: install Ollama
 
 Download from [ollama.com](https://ollama.com) or:
 
@@ -69,7 +61,7 @@ Check it is running:
 curl http://localhost:11434/api/tags
 ```
 
-### 2. Pull a model
+### Pull a local model
 
 ```bash
 # Default (good for Auto Apply and simple browsing):
@@ -82,9 +74,9 @@ ollama pull qwen2.5:14b
 ollama pull llama3.1:8b
 ```
 
-You can switch models from the dropdown in the side panel.
+With Ollama selected, you can enter or choose a model ID in LLM Settings.
 
-### 3. Configure CORS
+### Configure Ollama CORS
 
 Ollama rejects requests from browser extensions unless `OLLAMA_ORIGINS` allows them.
 (`chrome-extension://*` is enough; `*` also works.)
@@ -136,7 +128,7 @@ years in any skill (LinkedIn / GitHub / portfolio URLs are optional).
 When you upload (or paste) the resume, the panel fills in whatever it can find in it – name, email,
 phone, city, current title and company, education, links, and total years of experience (the figure
 the resume states, otherwise the job dates added up, internships left out). Email, phone and links
-are read directly; the rest is read by your local Ollama model (about a minute on a laptop CPU).
+are read directly; the remaining profile details are extracted by the selected LLM provider.
 Auto-filled boxes are marked orange so you can check them, and anything you typed is never replaced. Press **Get started**: the
 usual panel opens with those details in **Auto Apply → Profile**, where you add the rest (phone…). The profile is saved in this browser only
 (`chrome.storage`). Edit it any time in **Auto Apply → Profile**; **Start over as a new user** at the
@@ -164,18 +156,17 @@ Click the paperclip icon to attach PDFs or text files. The agent will extract an
 
 ## Auto Apply (LinkedIn + Indeed + Naukri)
 
-The **Auto Apply** tab applies to quick-apply jobs for you, 100% locally: LinkedIn **Easy Apply**
-Indeed **Easily apply** and **Naukri** Apply. Pick one site, LinkedIn + Indeed, or all three next to
+The **Auto Apply** tab automates supported quick-apply flows in your local browser. The selected LLM provider answers application questions when your saved answers and profile rules are not enough. Supported sites are LinkedIn **Easy Apply**, Indeed **Easily apply** and **Naukri** Apply. Pick one site, LinkedIn + Indeed, or all three next to
 the Start button.
 
 How it works: deterministic page helpers (`linkedin-dom.js`, `indeed-dom.js`) drive each site —
-search, job cards, the apply form, Next/Continue/Submit. The local LLM is only asked to answer form
-questions your profile doesn't cover, one question at a time, using Ollama structured output so the
+search, job cards, the apply form, Next/Continue/Submit. The selected LLM is only asked to answer form
+questions your profile doesn't cover, one question at a time, using provider JSON output so the
 answer is always one of the form's real options. Every answer is cached in **Saved answers** and
 reused on both sites, so the model is needed less and less over time.
 
 Answer priority: your saved/edited answers → profile rules (name, phone, CTC, notice period,
-sponsorship, years of experience…) → local LLM (reads your profile + resume).
+sponsorship, years of experience…) → selected LLM (reads the relevant profile and resume context).
 Your profile is the one entered in the setup screen (editable under **Profile**).
 
 1. Be logged in to LinkedIn / Indeed / Naukri in this Chrome profile.
@@ -274,7 +265,7 @@ Naukri notes:
   - *Dry run* only checks that the job has a Naukri Apply button (not "Apply on company site") –
     it never presses Apply.
   - *Ask me before each submit* asks before pressing **Apply**; the chatbot questions are then
-    answered automatically (profile → saved answers → local AI), and each answer is logged.
+    answered automatically (profile → saved answers → selected LLM), and each answer is logged.
   - If the bot can't answer a chatbot question it leaves the chat unfinished and closes the tab –
     nothing is submitted.
 - Each job opens in its own tab (Naukri's job pages), which is closed afterwards.
@@ -288,35 +279,30 @@ Naukri notes:
 General notes:
 - Jobs whose forms it can't complete are discarded and logged, never half-submitted.
 - It never solves CAPTCHAs or verifications – it pauses up to 3 minutes for you to do it.
-- Automating LinkedIn/Indeed is against their terms and accounts can be restricted.
+- Automating LinkedIn/Indeed may violate their terms and accounts can be restricted.
   Keep the default delays and a sensible number of applications per day.
 - Sites change their UI often. Selectors were verified against the October 2026 UIs.
 
-## Model recommendations
+## Model selection
 
-| Model | Size | Quality | Use case |
-|-------|------|---------|----------|
-| qwen2.5:7b | 4.7GB | Basic | Simple tasks (search, click) |
-| llama3.1:8b | 4.7GB | Basic | Simple tasks |
-| qwen2.5:14b | 9GB | Better | Multi-step tasks |
-| qwen2.5:32b | 20GB | Good | Complex navigation |
+Choose a model ID supported by your provider. For Gemini, use a model available to your API key. For OpenRouter, use the provider's full model slug (for example, provider/model). For another OpenAI-compatible endpoint, use that service's model identifier. Model availability, speed, context limits and pricing vary by provider.
 
-For open-ended browsing tasks bigger models help. Auto Apply works well with `qwen2.5:7b-instruct` because the LLM only answers single form questions.
+Ollama users can continue using local models such as Qwen or Llama; model suggestions are populated when Ollama is reachable.
 
 ## Architecture
 
-- `background.js` - Service worker: Ollama communication, agent loop, tab management
-- `sidepanel.html/js` - Chat UI with plan approval workflow
-- `accessibility-tree.js` - DOM analysis
-- `visual-indicator.js` - Orange glow border when agent is active
-- `register-tab.js` - Content script that registers tabs with the background
-- `pdf-extract.js` - PDF text extraction using pdf.js
-- `linkedin-dom.js` - LinkedIn page helpers (job cards, Easy Apply modal, form reading/filling)
-- `indeed-dom.js` - Indeed page helpers (search results, smartapply form steps)
-- `naukri-dom.js` - Naukri page helpers (search results, job page Apply, recruiter chatbot)
-- `profile-default.js` - optional prefill values for the setup screen (empty by default)
-- `autoapply.js` - Auto Apply orchestrator + answer engine (runs in the side panel)
-- `autoapply-ui.js` - Auto Apply settings, log, saved answers and history UI
+- llm-client.js - shared provider client for Gemini, OpenAI-compatible APIs and Ollama
+- background.js - Service worker: LLM requests, agent loop, tab management
+- sidepanel.html/js - Chat UI, provider settings and plan approval workflow
+- accessibility-tree.js - DOM analysis
+- visual-indicator.js - Orange glow border when agent is active
+- register-tab.js - Content script that registers tabs with the background
+- pdf-extract.js - PDF text extraction using pdf.js
+- linkedin-dom.js - LinkedIn page helpers (job cards, Easy Apply modal, form reading/filling)
+- indeed-dom.js - Indeed page helpers (search results, smartapply form steps)
+- naukri-dom.js - Naukri page helpers (search results, job page Apply, recruiter chatbot)
+- autoapply.js - Auto Apply orchestrator + answer engine (uses the shared LLM client)
+- autoapply-ui.js - Auto Apply settings, log, saved answers and history UI
 
 ## Limitations
 
@@ -329,9 +315,9 @@ For open-ended browsing tasks bigger models help. Auto Apply works well with `qw
 
 | Problem | Fix |
 |---------|-----|
-| "Ollama not running at localhost:11434" | Start Ollama (`ollama serve` or the tray app) and check `curl http://localhost:11434/api/tags` |
+| "LLM request failed" | Check the selected provider, model ID, API key, endpoint and account quota. For Ollama, start its local service and check its /api/tags endpoint. |
 | Requests fail with **403** | `OLLAMA_ORIGINS` is not set or Ollama wasn't restarted after setting it (step 3) |
-| Model dropdown is empty | Pull a model: `ollama pull qwen2.5:7b-instruct` |
+| Ollama model list is empty | Pull a model: ollama pull qwen2.5:7b-instruct, or type its name manually |
 | Side panel doesn't open | Use a normal `http(s)` page, not `chrome://` or the Web Store |
 | Auto Apply stalls | Keep the Chrome window visible (not minimized) and the panel open; check the log in the panel |
 | "started debugging this browser" bar | Expected on Indeed – real mouse clicks are sent via `chrome.debugger` |

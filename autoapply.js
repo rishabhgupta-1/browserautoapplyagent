@@ -1,12 +1,11 @@
 // Auto Apply orchestrator for LinkedIn Easy Apply, Indeed "Easily apply" and Naukri. Runs inside the
 // side panel page (which, unlike the MV3 service worker, stays alive for long runs and can
-// call Ollama directly).
+// call the shared cloud/local LLM client directly).
 //
 // Flow per site: search URL -> for each job: open, (optional AI fit check), open the apply form ->
-// for each step: read questions, answer from saved answers / profile rules / local LLM,
+// for each step: read questions, answer from saved answers / profile rules / selected LLM,
 // fill, Next/Continue -> Submit (depending on mode) -> record result -> human-ish delay.
 (function() {
-  var OLLAMA_URL = 'http://localhost:11434';
 
   var GEO_IDS = {
     'India': '102713980',
@@ -358,42 +357,14 @@
     return 'https://www.linkedin.com/jobs/search-results/?' + p.toString();
   }
 
-  // ---------- Ollama ----------
-  function currentModel() {
-    var el = document.getElementById('model');
-    return (el && el.value) || 'qwen2.5:7b-instruct';
-  }
-
-  async function ollamaJSON(system, user, schema) {
-    var controller = new AbortController();
-    var timeout = setTimeout(function() { controller.abort(); }, 120000);
-    try {
-      var res = await fetch(OLLAMA_URL + '/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: currentModel(),
-          stream: false,
-          keep_alive: '30m',
-          // Qwen3 "thinks" by default: ~10x more tokens per answer, minutes per form on a laptop CPU
-          think: false,
-          format: schema,
-          options: { temperature: 0, num_ctx: 4096 },
-          messages: [{ role: 'system', content: system }, { role: 'user', content: user }]
-        }),
-        signal: controller.signal
-      });
-      if (!res.ok) throw new Error('Ollama HTTP ' + res.status);
-      var data = await res.json();
-      return JSON.parse(data.message.content);
-    } finally {
-      clearTimeout(timeout);
-    }
+  // ---------- Shared LLM provider client ----------
+  async function queryLLMJSON(system, user, schema) {
+    return LLMClient.chatJSON(system, user, schema, { timeoutMs: 120000, temperature: 0 });
   }
 
   // ---------- profile from resume ----------
   // Reads a resume and returns { fields, aiError }: the profile fields found in it.
-  // Email, phone and links come from patterns; the local model reads the rest. Nothing is guessed.
+  // Email, phone and links come from patterns; the selected LLM reads the rest. Nothing is guessed.
   async function extractProfile(text) {
     var out = {};
     var https = function(u) { return /^https?:\/\//i.test(u) ? u : 'https://' + u; };
@@ -419,7 +390,7 @@
     keys.forEach(function(k) { props[k] = { type: 'string' }; });
     var aiError = null;
     try {
-      var ai = await ollamaJSON(
+      var ai = await queryLLMJSON(
         'You extract facts about a job candidate from their resume. Copy values as written in the resume. ' +
         'Use "" for anything the resume does not state. Never guess or invent. Reply JSON.',
         'Today is ' + new Date().toDateString() + '.\n' +
@@ -593,7 +564,7 @@
       '\n\nCANDIDATE PROFILE:\n' + profileText(profile) +
       '\n\nJOB: ' + job.title + ' at ' + job.company +
       '\n\n' + q;
-    var out = await ollamaJSON(ANSWER_SYSTEM, user, schema);
+    var out = await queryLLMJSON(ANSWER_SYSTEM, user, schema);
     var ans = field.kind === 'checkboxes' ? out.answers : out.answer;
     if (typeof ans === 'number') ans = Number.isInteger(ans) ? String(ans) : String(Math.round(ans * 10) / 10);
     if (typeof ans === 'string' && !(field.options && field.options.length) && isExperienceYears(field.label)) ans = atLeastMinYears(ans, profile);
@@ -608,7 +579,7 @@
     var user = 'CANDIDATE:\nTitle: ' + profile.currentTitle + '\nExperience: ' + profile.totalYears + ' years\nSkills: ' +
       profile.skills + '\n' + (profile.resumeText ? profile.resumeText.slice(0, 1500) : '') +
       '\n\nJOB: ' + job.title + ' at ' + job.company + '\n' + (description || '').slice(0, 2500);
-    return ollamaJSON(system, user, {
+    return queryLLMJSON(system, user, {
       type: 'object',
       properties: { fit: { type: 'boolean' }, reason: { type: 'string' } },
       required: ['fit', 'reason']
@@ -903,7 +874,7 @@
     return false;
   }
 
-  // The local model sometimes "answers" by repeating the question (or a greeting) back
+  // The selected model sometimes "answers" by repeating the question (or a greeting) back
   // (free text only: a picked option may legitimately appear inside the question)
   function echoesQuestion(answer, label, options) {
     if (Array.isArray(answer) || (options && options.length)) return false;
@@ -1547,9 +1518,9 @@
     ui.status('running');
 
     try {
-      ui.log('Warming up ' + currentModel() + '…', 'info');
-      try { await ollamaJSON('Reply JSON.', 'Say ok', { type: 'object', properties: { ok: { type: 'boolean' } } }); }
-      catch (e) { throw new Error('Ollama not reachable: ' + e.message); }
+      ui.log('Warming up selected LLM…', 'info');
+      try { await queryLLMJSON('Reply JSON.', 'Say ok', { type: 'object', properties: { ok: { type: 'boolean' } } }); }
+      catch (e) { throw new Error('LLM provider not reachable: ' + e.message); }
 
       for (var s = 0; s < siteKeys.length && !state.stop; s++) {
         state.site = SITES[siteKeys[s]];
